@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html class="dark" lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QR Kod Doğrulama</title>
+
+<!-- Tailwind ve Fontlar -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/jsqr/dist/jsQR.js"></script>
+
+<style>
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+  body { min-height: max(884px, 100dvh); }
+</style>
+
+<script>
+tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        primary: "#13ec37",
+        backgroundLight: "#f6f8f6",
+        backgroundDark: "#102213",
+        error: "#ef4444",
+      },
+      fontFamily: {
+        display: ["Manrope", "sans-serif"],
+      },
+      borderRadius: {
+        xl: "0.75rem",
+        full: "9999px",
+      },
+      keyframes: {
+        scan: {
+          "0%,100%": { transform: "translateY(0%)" },
+          "50%": { transform: "translateY(190px)" },
+        },
+      },
+      animation: { "scan-line": "scan 3s ease-in-out infinite" },
+    },
+  },
+};
+</script>
+</head>
+
+<body class="bg-backgroundLight dark:bg-backgroundDark font-display">
+<div id="app" class="relative flex h-screen w-full flex-col overflow-x-hidden">
+
+<!-- 1. Kapak -->
+<div id="screen-cover" class="flex flex-col h-full w-full justify-between">
+  <div class="flex flex-col">
+    <div class="flex items-center justify-start p-6">
+      <span class="material-symbols-outlined text-zinc-900 dark:text-white text-3xl">verified_user</span>
+    </div>
+    <div class="flex w-full grow py-3 justify-center items-center">
+      <div class="w-full max-w-sm px-4 aspect-[3/2] flex">
+        <div class="w-full bg-center bg-no-repeat bg-contain aspect-square rounded-none flex-1"
+          style='background-image:url("https://upload.wikimedia.org/wikipedia/commons/5/5f/QR_Code_example.svg");
+                 mask-image:radial-gradient(circle,white 60%,transparent 100%);
+                 -webkit-mask-image:radial-gradient(circle,white 60%,transparent 100%);'>
+        </div>
+      </div>
+    </div>
+    <div class="px-4 text-center">
+      <h1 class="text-zinc-900 dark:text-white text-2xl font-bold pt-6 pb-3">QR Kodları Güvenle Doğrulayın</h1>
+      <p class="text-zinc-600 dark:text-zinc-300 text-base">
+        İki QR kodu tarayarak içeriğin doğru olup olmadığını kontrol edin.
+      </p>
+    </div>
+  </div>
+  <div class="p-6">
+    <button id="start-scan"
+      class="flex items-center justify-center w-full bg-primary text-zinc-900 font-bold text-base py-4 rounded-xl">
+      Başla
+    </button>
+  </div>
+</div>
+
+<!-- 2. İlk QR Tarama -->
+<div id="screen-scan1" class="hidden flex flex-col items-center justify-center flex-1 px-4 text-center">
+  <h2 class="text-black dark:text-white text-lg font-bold pt-5">İlk QR Kodu Tara</h2>
+  <div class="relative w-full max-w-sm aspect-square flex items-center justify-center bg-gray-900 rounded-xl overflow-hidden shadow-lg mt-6">
+    <video id="video1" class="w-full h-full object-cover rounded-xl"></video>
+    <canvas id="canvas1" class="hidden"></canvas>
+    <div class="absolute top-6 left-6 right-6 h-1 bg-primary rounded-full shadow-[0_0_15px_3px_rgba(19,236,55,0.7)] animate-scan-line"></div>
+    <p class="absolute bottom-4 text-white/80 text-sm">QR kodu çerçevenin içine hizalayın</p>
+  </div>
+  <div id="scan1-confirm" class="hidden mt-4">
+    <p class="text-green-500 font-bold">İlk QR kod okundu!</p>
+    <button id="continue-to-scan2" class="mt-2 px-6 py-2 bg-primary text-zinc-900 font-bold rounded-xl">Devam Et</button>
+  </div>
+</div>
+
+<!-- 3. İkinci QR Tarama -->
+<div id="screen-scan2" class="hidden flex flex-col items-center justify-center flex-1 px-4 text-center">
+  <h2 class="text-black dark:text-white text-lg font-bold pt-5">İkinci QR Kodu Tara</h2>
+  <div class="relative w-full max-w-sm aspect-square flex items-center justify-center bg-gray-900 rounded-xl overflow-hidden shadow-lg mt-6">
+    <video id="video2" class="w-full h-full object-cover rounded-xl"></video>
+    <canvas id="canvas2" class="hidden"></canvas>
+    <div class="absolute top-6 left-6 right-6 h-1 bg-primary rounded-full shadow-[0_0_15px_3px_rgba(19,236,55,0.7)] animate-scan-line"></div>
+    <p class="absolute bottom-4 text-white/80 text-sm">QR kodu çerçevenin içine hizalayın</p>
+  </div>
+</div>
+
+<!-- 4. Sonuç -->
+<div id="screen-result" class="hidden flex flex-col items-center justify-center flex-1 px-4 text-center">
+  <div id="result-icon" class="flex items-center justify-center w-48 h-48 rounded-full mb-8"></div>
+  <h1 id="result-title" class="text-zinc-900 dark:text-white text-2xl font-bold mb-2"></h1>
+  <p id="result-text" class="text-zinc-600 dark:text-zinc-300 text-base max-w-xs mb-6"></p>
+  <button id="restart"
+    class="flex w-full max-w-[480px] cursor-pointer items-center justify-center bg-primary text-backgroundDark text-base font-bold h-14 rounded-xl">
+    Yeniden Tara
+  </button>
+</div>
+</div>
+
+<script>
+let qr1 = null, qr2 = null;
+
+function showScreen(id){
+  document.querySelectorAll("#app > div").forEach(d=>d.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+async function startCamera(video){
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    video.srcObject = stream;
+    video.setAttribute("playsinline", true);
+    await video.play();
+    return stream;
+  } catch (err) {
+    alert("Kamera erişimi reddedildi veya desteklenmiyor.");
+  }
+}
+
+function stopCamera(video){
+  if(video.srcObject){
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  }
+}
+
+function scanQR(video, canvas, callback){
+  const ctx = canvas.getContext("2d");
+  const loop = () => {
+    if(video.readyState === video.HAVE_ENOUGH_DATA){
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const code = jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data, canvas.width, canvas.height);
+      if(code){ callback(code.data); return; }
+    }
+    requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+document.getElementById("start-scan").addEventListener("click", async ()=>{
+  showScreen("screen-scan1");
+  const v = document.getElementById("video1"), c = document.getElementById("canvas1");
+  await startCamera(v);
+  scanQR(v, c, data => {
+    qr1 = data;
+    stopCamera(v);
+    document.getElementById("scan1-confirm").classList.remove("hidden");
+  });
+});
+
+document.getElementById("continue-to-scan2").addEventListener("click", async ()=>{
+  showScreen("screen-scan2");
+  const v = document.getElementById("video2"), c = document.getElementById("canvas2");
+  await startCamera(v);
+  scanQR(v, c, data => {
+    qr2 = data;
+    stopCamera(v);
+    showResult();
+  });
+});
+
+function showResult(){
+  showScreen("screen-result");
+  const icon = document.getElementById("result-icon");
+  const title = document.getElementById("result-title");
+  const text = document.getElementById("result-text");
+
+  if(qr1 === qr2){
+    icon.innerHTML = `<span class="material-symbols-outlined text-primary text-6xl">check</span>`;
+    icon.className = "flex items-center justify-center w-48 h-48 bg-primary/20 rounded-full mb-8";
+    title.textContent = "DOĞRU";
+    text.textContent = "İki QR kod birbiriyle eşleşiyor.";
+  } else {
+    icon.innerHTML = `<span class="material-symbols-outlined text-error text-6xl">close</span>`;
+    icon.className = "flex items-center justify-center w-48 h-48 bg-error/20 rounded-full mb-8";
+    title.textContent = "HATALI";
+    text.textContent = "İki QR kod birbiriyle uyuşmuyor!";
+  }
+}
+
+document.getElementById("restart").addEventListener("click", ()=>{
+  qr1 = qr2 = null;
+  showScreen("screen-cover");
+});
+</script>
+</body>
+</html>
